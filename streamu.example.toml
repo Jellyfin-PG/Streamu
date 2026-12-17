@@ -1,0 +1,43 @@
+# Streamu Host Configuration
+
+[host]
+# Unique host identifier (leave blank to auto-generate on first run)
+id = ""
+# Friendly name shown in JellyEmu Settings
+name = "Living Room GPU Host"
+# Maximum simultaneous isolated game/application instances
+max_instances = 4
+# Idle timeout (seconds) after client disconnect before terminating an instance
+idle_timeout_secs = 60
+# Optional directory allowlist for .jstream manifests sent by JellyEmu (empty = allow any paired JellyEmu manifest)
+allowed_roots = ["D:\\Library\\Games"]
+
+[jellyemu]
+# Base URL of your Jellyfin server running JellyEmu
+server_url = "http://localhost:8096"
+# WebSocket control path (default: /jellyemu/stream/ws)
+ws_path = "/jellyemu/stream/ws"
+# Pairing token generated in JellyEmu -> Settings -> Streamu Hosts
+pairing_token = ""
+
+[video]
+# Preferred hardware encoder: auto | nvenc | amf | qsv | vaapi | software
+encoder = "auto"
+# Codec: h264 | vp8 | av1
+codec = "h264"
+max_bitrate_kbps = 20000
+target_fps = 60
+
+[audio]
+# Opus stereo 48kHz
+bitrate_kbps = 128
+sample_rate = 48000
+channels = 2
+
+# Example native application / PC game entry
+[[apps]]
+id = "notepad-demo"
+name = "Notepad Demo"
+executable = "C:\\Windows\\System32\\notepad.exe"
+args = []
+working_dir = ""

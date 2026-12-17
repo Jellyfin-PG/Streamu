@@ -1,0 +1,11 @@
+/target/
+Cargo.lock
+streamu.toml
+*.log
+*.exe
+*.pdb
+*.dSYM/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
