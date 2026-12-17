@@ -373,7 +373,7 @@ impl AudioCapturer for WindowsAudioCapturer {
                         },
                     };
 
-                    let mut prop = PROPVARIANT {
+                    let prop = std::mem::ManuallyDrop::new(PROPVARIANT {
                         Anonymous: PROPVARIANT_0 {
                             Anonymous: std::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
                                 vt: VT_BLOB,
@@ -389,7 +389,7 @@ impl AudioCapturer for WindowsAudioCapturer {
                                 },
                             }),
                         },
-                    };
+                    });
 
                     let done = Arc::new((Mutex::new(false), Condvar::new()));
                     let handler: IActivateAudioInterfaceCompletionHandler =
@@ -401,13 +401,12 @@ impl AudioCapturer for WindowsAudioCapturer {
                     let op = match ActivateAudioInterfaceAsync(
                         VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
                         &IAudioClient::IID,
-                        Some(&prop as *const _),
+                        Some(&*prop as *const _),
                         &handler,
                     ) {
                         Ok(o) => o,
                         Err(err) => {
                             warn!(pid, error = %err, "ActivateAudioInterfaceAsync failed");
-                            let _ = &mut prop;
                             CoUninitialize();
                             return;
                         }

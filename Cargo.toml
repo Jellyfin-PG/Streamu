@@ -1,6 +1,6 @@
 [package]
 name = "streamu"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Multi-instance native application and PC game streaming host daemon for JellyEmu"
 license = "MIT"
