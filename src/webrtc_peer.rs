@@ -92,17 +92,17 @@ impl WebRtcPeerSession {
             let iid = ice_instance_id.clone();
             let tx = ice_tx.clone();
             Box::pin(async move {
-                if let Some(c) = candidate
-                    && let Ok(json) = c.to_json()
-                {
-                    let _ = tx
-                        .send(HostToServerMessage::WebRtcIceCandidate {
-                            instance_id: iid,
-                            candidate: json.candidate,
-                            sdp_mid: json.sdp_mid,
-                            sdp_mline_index: json.sdp_mline_index,
-                        })
-                        .await;
+                if let Some(c) = candidate {
+                    if let Ok(json) = c.to_json() {
+                        let _ = tx
+                            .send(HostToServerMessage::WebRtcIceCandidate {
+                                instance_id: iid,
+                                candidate: json.candidate,
+                                sdp_mid: json.sdp_mid,
+                                sdp_mline_index: json.sdp_mline_index,
+                            })
+                            .await;
+                    }
                 }
             })
         }));
@@ -121,10 +121,10 @@ impl WebRtcPeerSession {
                         Box::pin(async move {
                             match serde_json::from_slice::<RawInputPacket>(&msg.data) {
                                 Ok(packet) => {
-                                    if let Ok(mut guard) = inj_inner.lock()
-                                        && let Err(err) = guard.inject(&packet)
-                                    {
-                                        debug!(error = %err, "Raw input inject error");
+                                    if let Ok(mut guard) = inj_inner.lock() {
+                                        if let Err(err) = guard.inject(&packet) {
+                                            debug!(error = %err, "Raw input inject error");
+                                        }
                                     }
                                 }
                                 Err(err) => {

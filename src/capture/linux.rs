@@ -162,7 +162,7 @@ impl AudioCapturer for LinuxAudioCapturer {
         thread::Builder::new()
             .name(format!("streamu-aud-{pid}"))
             .spawn(move || {
-                let mut opus = match OpusEncoder::new(
+                let opus = match OpusEncoder::new(
                     OpusSampleRate::Hz48000,
                     OpusChannels::Stereo,
                     OpusApp::LowDelay,
@@ -205,15 +205,16 @@ impl AudioCapturer for LinuxAudioCapturer {
                     for (i, chunk) in raw_buf.chunks_exact(4).enumerate() {
                         floats[i] = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
                     }
-                    if let Ok(len) = opus.encode_float(&floats, &mut opus_out)
-                        && tx
+                    if let Ok(len) = opus.encode_float(&floats, &mut opus_out) {
+                        if tx
                             .blocking_send(EncodedAudioFrame {
                                 data: Bytes::copy_from_slice(&opus_out[..len]),
                                 duration_ms: 20,
                             })
                             .is_err()
-                    {
-                        break;
+                        {
+                            break;
+                        }
                     }
                 }
 
