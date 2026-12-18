@@ -1,0 +1,7 @@
+target/
+.git/
+.github/
+*.zip
+*.tar.gz
+*.sha256
+streamu.toml

@@ -1,0 +1,23 @@
+services:
+  streamu:
+    image: ghcr.io/jellyfin-pg/streamu:latest
+    # build: .
+    container_name: streamu-sidecar
+    restart: unless-stopped
+    environment:
+      # URL of your Jellyfin server (use http://jellyfin:8096 on the same Docker network, or LAN/public URL)
+      STREAMU_SERVER_URL: "http://localhost:8096"
+      # Copy this pairing token from Jellyfin -> Dashboard -> Plugins -> JellyEmu -> Settings -> Streamu
+      STREAMU_PAIRING_TOKEN: "replace-with-your-pairing-token"
+      STREAMU_HOST_NAME: "Streamu Sidecar"
+      STREAMU_MAX_INSTANCES: "4"
+      STREAMU_ALLOWED_ROOTS: "/games"
+    volumes:
+      - ./games:/games:ro
+      # Optional: mount a custom streamu.toml instead of/in addition to env vars
+      # - ./streamu.toml:/config/streamu.toml:ro
+    # Optional: pass through GPU (/dev/dri) and virtual gamepad (/dev/uinput) on Linux
+    # devices:
+    #   - /dev/dri:/dev/dri
+    #   - /dev/uinput:/dev/uinput
+    # network_mode: host

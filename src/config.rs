@@ -124,14 +124,104 @@ fn default_channels() -> u16 {
 
 impl StreamuConfig {
     pub fn load(path: &Path) -> Result<Self> {
-        let raw = std::fs::read_to_string(path)
-            .with_context(|| format!("Failed to read config file {}", path.display()))?;
-        let mut cfg: Self = toml::from_str(&raw)
-            .with_context(|| format!("Failed to parse TOML config {}", path.display()))?;
+        let mut cfg = if path.exists() {
+            let raw = std::fs::read_to_string(path)
+                .with_context(|| format!("Failed to read config file {}", path.display()))?;
+            toml::from_str(&raw)
+                .with_context(|| format!("Failed to parse TOML config {}", path.display()))?
+        } else if std::env::var("STREAMU_SERVER_URL")
+            .map(|v| !v.trim().is_empty())
+            .unwrap_or(false)
+        {
+            Self {
+                host: HostConfig {
+                    id: String::new(),
+                    name: "Streamu Sidecar".to_string(),
+                    max_instances: default_max_instances(),
+                    idle_timeout_secs: default_idle_timeout(),
+                    allowed_roots: Vec::new(),
+                },
+                jellyemu: JellyEmuConfig {
+                    server_url: String::new(),
+                    ws_path: default_ws_path(),
+                    pairing_token: String::new(),
+                },
+                video: VideoConfig::default(),
+                audio: AudioConfig::default(),
+                apps: Vec::new(),
+            }
+        } else {
+            anyhow::bail!(
+                "Config file {} not found and STREAMU_SERVER_URL is not set",
+                path.display()
+            );
+        };
+
+        cfg.apply_env_overrides();
+
+        if cfg.jellyemu.server_url.trim().is_empty() {
+            anyhow::bail!("jellyemu.server_url (or STREAMU_SERVER_URL) must not be empty");
+        }
         if cfg.host.id.trim().is_empty() {
             cfg.host.id = Uuid::new_v4().to_string();
         }
         Ok(cfg)
+    }
+
+    pub fn apply_env_overrides(&mut self) {
+        if let Ok(val) = std::env::var("STREAMU_SERVER_URL") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                self.jellyemu.server_url = trimmed.to_string();
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_WS_PATH") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                self.jellyemu.ws_path = trimmed.to_string();
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_PAIRING_TOKEN") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                self.jellyemu.pairing_token = trimmed.to_string();
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_HOST_NAME") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                self.host.name = trimmed.to_string();
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_HOST_ID") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                self.host.id = trimmed.to_string();
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_MAX_INSTANCES") {
+            if let Ok(parsed) = val.trim().parse::<usize>() {
+                if parsed > 0 {
+                    self.host.max_instances = parsed;
+                }
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_ALLOWED_ROOTS") {
+            let roots: Vec<String> = val
+                .split([';', ','])
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !roots.is_empty() {
+                self.host.allowed_roots = roots;
+            }
+        }
+        if let Ok(val) = std::env::var("STREAMU_ENCODER") {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                self.video.encoder = trimmed.to_string();
+            }
+        }
     }
 }
 
@@ -146,5 +236,28 @@ mod tests {
         assert_eq!(cfg.host.max_instances, 4);
         assert_eq!(cfg.jellyemu.ws_path, "/jellyemu/stream/ws");
         assert_eq!(cfg.apps.len(), 1);
+    }
+
+    #[test]
+    fn loads_from_env_without_toml() {
+        unsafe {
+            std::env::set_var("STREAMU_SERVER_URL", "http://jellyfin:8096");
+            std::env::set_var("STREAMU_PAIRING_TOKEN", "test-token-123");
+            std::env::set_var("STREAMU_HOST_NAME", "Docker Sidecar");
+            std::env::set_var("STREAMU_MAX_INSTANCES", "2");
+        }
+        let missing = Path::new("nonexistent-streamu-test.toml");
+        let cfg = StreamuConfig::load(missing).expect("loads from env");
+        assert_eq!(cfg.jellyemu.server_url, "http://jellyfin:8096");
+        assert_eq!(cfg.jellyemu.pairing_token, "test-token-123");
+        assert_eq!(cfg.host.name, "Docker Sidecar");
+        assert_eq!(cfg.host.max_instances, 2);
+        assert!(!cfg.host.id.is_empty());
+        unsafe {
+            std::env::remove_var("STREAMU_SERVER_URL");
+            std::env::remove_var("STREAMU_PAIRING_TOKEN");
+            std::env::remove_var("STREAMU_HOST_NAME");
+            std::env::remove_var("STREAMU_MAX_INSTANCES");
+        }
     }
 }
